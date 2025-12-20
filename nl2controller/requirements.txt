@@ -1,0 +1,29 @@
+# NL2Controller Dependencies
+# ===========================
+
+# Core NL to LTL Framework
+nl2ltl>=0.0.5
+
+# Logic and Formula Handling
+pylogics>=0.2.0
+
+# LLM Integration (for lifting stage)
+openai>=1.0.0
+
+# Controller Synthesis
+# Note: TuLiP requires specific system dependencies
+# Install with: pip install tulip
+tulip>=1.4.0
+
+# Testing
+pytest>=7.0.0
+pytest-cov>=4.0.0
+pytest-mock>=3.10.0
+
+# Utilities
+python-dotenv>=1.0.0
+pydantic>=2.0.0
+
+# Optional: For development
+black>=23.0.0
+mypy>=1.0.0

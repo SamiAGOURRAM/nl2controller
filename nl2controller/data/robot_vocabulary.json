@@ -1,0 +1,60 @@
+{
+  "metadata": {
+    "robot_name": "PatrolBot",
+    "version": "1.0.0",
+    "description": "Variable dictionary for a mobile patrol robot"
+  },
+  "variables": {
+    "locations": {
+      "zone a": "location == ZONE_A",
+      "zone b": "location == ZONE_B",
+      "zone c": "location == ZONE_C",
+      "charging station": "location == CHARGING_STATION",
+      "home": "location == HOME",
+      "entrance": "location == ENTRANCE",
+      "exit": "location == EXIT"
+    },
+    "sensors": {
+      "low battery": "sys.battery < 20",
+      "battery low": "sys.battery < 20",
+      "critical battery": "sys.battery < 10",
+      "battery full": "sys.battery >= 90",
+      "obstacle detected": "sensors.obstacle == True",
+      "obstacle": "sensors.obstacle == True",
+      "person detected": "sensors.person_detected == True",
+      "person": "sensors.person_detected == True",
+      "door open": "sensors.door_state == OPEN",
+      "door closed": "sensors.door_state == CLOSED",
+      "red light": "signals.traffic_light == RED",
+      "green light": "signals.traffic_light == GREEN",
+      "yellow light": "signals.traffic_light == YELLOW"
+    },
+    "actions": {
+      "patrol": "action.patrol == True",
+      "stop": "action.velocity == 0",
+      "move": "action.velocity > 0",
+      "charge": "action.charging == True",
+      "recharge": "action.charging == True",
+      "alert": "action.alert == True",
+      "alarm": "action.alert == True",
+      "wait": "action.waiting == True"
+    },
+    "conditions": {
+      "safe": "env.threat_level == NONE",
+      "danger": "env.threat_level == HIGH",
+      "emergency": "env.emergency == True",
+      "night mode": "env.time_mode == NIGHT",
+      "day mode": "env.time_mode == DAY"
+    }
+  },
+  "aliases": {
+    "area a": "zone a",
+    "area b": "zone b", 
+    "area c": "zone c",
+    "sector a": "zone a",
+    "sector b": "zone b",
+    "sector c": "zone c",
+    "base": "charging station",
+    "dock": "charging station"
+  }
+}
