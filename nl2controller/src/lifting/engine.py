@@ -8,11 +8,14 @@ output only valid Declare patterns (not raw LTL formulas).
 
 import json
 import re
+import logging
 from dataclasses import dataclass, field
 from typing import List, Dict, Optional, Tuple
 from abc import ABC, abstractmethod
 
 from .patterns import DeclarePattern, DECLARE_PATTERNS, get_pattern
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -141,6 +144,7 @@ Output: {"patterns": [{"pattern_name": "always_eventually", "entities": ["Zone A
 
 Input: "If battery is low, go to charging station"
 Output: {"patterns": [{"pattern_name": "response", "entities": ["battery is low", "charging station"], "confidence": 0.9}]}
+NOTE: Extract only the noun phrase, not action verbs. "go to charging station" -> extract "charging station" only.
 
 Input: "Avoid Zone C"
 Output: {"patterns": [{"pattern_name": "absence", "entities": ["Zone C"], "confidence": 0.95}]}"""
@@ -153,7 +157,8 @@ Output: {"patterns": [{"pattern_name": "absence", "entities": ["Zone C"], "confi
         temperature: float = 0.0,
         max_tokens: Optional[int] = None,
         timeout: float = 30.0,
-        organization: Optional[str] = None
+        organization: Optional[str] = None,
+        default_headers: Optional[Dict[str, str]] = None
     ):
         """
         Initialize the lifting engine with OpenAI-compatible API.
@@ -161,11 +166,12 @@ Output: {"patterns": [{"pattern_name": "absence", "entities": ["Zone C"], "confi
         Args:
             api_key: API key for authentication
             model: Model to use (default: gpt-4o-mini)
-            base_url: API endpoint URL (default: OpenAI, can be Ollama, Azure, vLLM, etc.)
+            base_url: API endpoint URL (default: OpenAI, can be Ollama, Azure, vLLM, OpenRouter, etc.)
             temperature: Sampling temperature (0 for deterministic)
             max_tokens: Maximum tokens in response (None for model default)
             timeout: Request timeout in seconds
             organization: Optional organization ID (OpenAI only)
+            default_headers: Optional default headers (useful for OpenRouter HTTP-Referer, X-Title)
         """
         try:
             from openai import OpenAI
@@ -180,6 +186,8 @@ Output: {"patterns": [{"pattern_name": "absence", "entities": ["Zone C"], "confi
         }
         if organization:
             client_kwargs["organization"] = organization
+        if default_headers:
+            client_kwargs["default_headers"] = default_headers
             
         self.client = OpenAI(**client_kwargs)
         self.model = model
@@ -187,12 +195,13 @@ Output: {"patterns": [{"pattern_name": "absence", "entities": ["Zone C"], "confi
         self.max_tokens = max_tokens
     
     @classmethod
-    def from_config(cls, config: "OpenAIConfig") -> "LiftingEngine":
+    def from_config(cls, config: "OpenAIConfig", default_headers: Optional[Dict[str, str]] = None) -> "LiftingEngine":
         """
         Create a LiftingEngine from an OpenAIConfig object.
         
         Args:
             config: OpenAIConfig with API settings
+            default_headers: Optional default headers (useful for OpenRouter)
             
         Returns:
             Configured LiftingEngine instance
@@ -205,7 +214,8 @@ Output: {"patterns": [{"pattern_name": "absence", "entities": ["Zone C"], "confi
             temperature=config.temperature,
             max_tokens=config.max_tokens,
             timeout=config.timeout,
-            organization=config.organization
+            organization=config.organization,
+            default_headers=default_headers
         )
     
     def _call_llm(self, nl_command: str) -> Dict:
@@ -228,12 +238,44 @@ Output: {"patterns": [{"pattern_name": "absence", "entities": ["Zone C"], "confi
         try:
             request_kwargs["response_format"] = {"type": "json_object"}
             response = self.client.chat.completions.create(**request_kwargs)
-        except Exception:
+        except Exception as e:
             # Fallback without JSON mode for models that don't support it
-            del request_kwargs["response_format"]
+            logger.warning(f"JSON mode not supported, falling back to text mode: {e}")
+            if "response_format" in request_kwargs:
+                del request_kwargs["response_format"]
             response = self.client.chat.completions.create(**request_kwargs)
         
+        if not response or not response.choices or len(response.choices) == 0:
+            raise ValueError(f"LLM returned no response choices for command: '{nl_command}'")
+        
         content = response.choices[0].message.content
+        
+        if not content or not content.strip():
+            # Check for function calls or other response formats
+            message = response.choices[0].message
+            if hasattr(message, 'function_call') and message.function_call:
+                raise ValueError(
+                    f"LLM returned function call instead of content for command: '{nl_command}'. "
+                    f"This model may not support standard chat completions. "
+                    f"Try a different model or check model capabilities."
+                )
+            if hasattr(message, 'tool_calls') and message.tool_calls:
+                raise ValueError(
+                    f"LLM returned tool calls instead of content for command: '{nl_command}'. "
+                    f"This model may require tool/function calling setup. "
+                    f"Try a different model that supports direct JSON output."
+                )
+            raise ValueError(
+                f"LLM returned empty response for command: '{nl_command}'. "
+                f"This may indicate:\n"
+                f"  1. The model doesn't support JSON mode (try removing response_format)\n"
+                f"  2. The model encountered an error\n"
+                f"  3. The free model has rate limits or usage restrictions\n"
+                f"Try:\n"
+                f"  - A simpler command\n"
+                f"  - A different model (e.g., gpt-4o-mini)\n"
+                f"  - Check OpenRouter logs/status"
+            )
         
         # Extract JSON from response (handle markdown code blocks)
         if "```json" in content:
@@ -245,7 +287,20 @@ Output: {"patterns": [{"pattern_name": "absence", "entities": ["Zone C"], "confi
             if match:
                 content = match.group(1)
         
-        return json.loads(content.strip())
+        content = content.strip()
+        if not content:
+            raise ValueError("LLM response contained no valid JSON after extraction")
+        
+        try:
+            return json.loads(content)
+        except json.JSONDecodeError as e:
+            # Better error message with more context
+            error_msg = (
+                f"LLM returned invalid JSON for command: '{nl_command}'. "
+                f"Content preview: {content[:300]}... "
+                f"Error: {e}"
+            )
+            raise ValueError(error_msg) from e
     
     def _parse_pattern_output(
         self, 

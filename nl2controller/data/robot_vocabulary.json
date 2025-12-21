@@ -55,6 +55,9 @@
     "sector b": "zone b",
     "sector c": "zone c",
     "base": "charging station",
-    "dock": "charging station"
+    "dock": "charging station",
+    "patrol zone a": "zone a",
+    "patrol zone b": "zone b",
+    "patrol zone c": "zone c"
   }
 }

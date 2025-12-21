@@ -20,6 +20,7 @@ from .translation import DarijaTranslator, TranslationResult
 from .translation.translator import DemoTranslator
 from .simulation import RobotSimulator, GridWorld, SimulationResult
 from .simulation.visualizer import ControllerVisualizer, GridVisualizer
+from .simulation.continuous_sim import ContinuousSimulator, SimulatorFactory
 from .grounding.vocabulary import RobotVocabulary
 from .synthesis.controller import Controller
 from .synthesis.transition_system import TransitionSystem
@@ -162,10 +163,13 @@ class DarijaPipeline:
         lifting_engine: Optional[BaseLiftingEngine] = None,
         demo_mode: bool = False,
         grid_world: Optional[GridWorld] = None,
+        use_continuous_dynamics: bool = True,
+        model_type: str = "unicycle",
+        disturbance_mode: str = "random",
     ):
         """
         Initialize the complete Darija pipeline.
-        
+
         Args:
             openai_config: OpenAI API configuration
             config: Full pipeline configuration
@@ -174,6 +178,9 @@ class DarijaPipeline:
             lifting_engine: Custom lifting engine
             demo_mode: Use demo translator (no API calls for translation)
             grid_world: Custom grid world for simulation
+            use_continuous_dynamics: Use continuous robot models (OBJECTIVE 2 integration)
+            model_type: Robot model for continuous dynamics ("unicycle", "manipulator", "integrator")
+            disturbance_mode: Disturbance handling ("random", "worst_case", "none")
         """
         # Determine OpenAI config
         if config and config.openai:
@@ -204,15 +211,40 @@ class DarijaPipeline:
         )
         
         # Initialize simulation
-        self.grid_world = grid_world or self._create_default_world()
-        self.simulator = RobotSimulator(self.grid_world)
-        
+        self.use_continuous_dynamics = use_continuous_dynamics
+        self.model_type = model_type
+        self.disturbance_mode = disturbance_mode
+
+        if use_continuous_dynamics:
+            # Use continuous dynamics (OBJECTIVE 2 integration)
+            try:
+                self.simulator = ContinuousSimulator(
+                    model_type=model_type,
+                    disturbance_mode=disturbance_mode,
+                    enable_visualization=True
+                )
+                self.grid_world = None
+                logger.info(f"✅ Using continuous dynamics: {model_type} model with {disturbance_mode} disturbances")
+            except ImportError as e:
+                logger.warning(f"⚠️  Continuous dynamics unavailable, falling back to grid-world: {e}")
+                use_continuous_dynamics = False
+                self.use_continuous_dynamics = False
+
+        if not use_continuous_dynamics:
+            # Fallback to grid-world
+            self.grid_world = grid_world or self._create_default_world()
+            self.simulator = RobotSimulator(self.grid_world)
+            logger.info("Using grid-world simulation")
+
         # Initialize visualizers
         self.controller_viz = ControllerVisualizer()
-        self.grid_viz = GridVisualizer(
-            width=self.grid_world.width,
-            height=self.grid_world.height
-        )
+        if not use_continuous_dynamics and self.grid_world:
+            self.grid_viz = GridVisualizer(
+                width=self.grid_world.width,
+                height=self.grid_world.height
+            )
+        else:
+            self.grid_viz = None
     
     def _create_default_world(self) -> GridWorld:
         """Create a default grid world for simulation."""
@@ -310,15 +342,27 @@ class DarijaPipeline:
                 )
                 result.simulation_result = sim_result
                 result.simulation_time = time.time() - sim_start
-                
+
                 # Generate visualization
-                obstacles = list(self.grid_world.obstacles)
-                goals = self.grid_world.goals
-                result.grid_visualization = self.grid_viz.render_trace(
-                    sim_result.trace,
-                    obstacles=obstacles,
-                    goals=goals
-                )
+                if self.use_continuous_dynamics:
+                    # Continuous dynamics visualization
+                    try:
+                        save_path = "objective2_continuous_result.png"
+                        self.simulator.visualize(save_path=save_path)
+                        result.grid_visualization = f"✅ Visualization saved: {save_path}"
+                        logger.info(f"Continuous dynamics visualization saved: {save_path}")
+                    except Exception as viz_error:
+                        result.warnings.append(f"Visualization failed: {viz_error}")
+                        logger.warning(f"Visualization failed: {viz_error}")
+                else:
+                    # Grid-world visualization
+                    obstacles = list(self.grid_world.obstacles)
+                    goals = self.grid_world.goals
+                    result.grid_visualization = self.grid_viz.render_trace(
+                        sim_result.trace,
+                        obstacles=obstacles,
+                        goals=goals
+                    )
                 
             except Exception as e:
                 result.warnings.append(f"Simulation failed: {e}")
@@ -395,14 +439,23 @@ class DarijaPipeline:
                 )
                 result.simulation_result = sim_result
                 result.simulation_time = time.time() - sim_start
-                
-                obstacles = list(self.grid_world.obstacles)
-                goals = self.grid_world.goals
-                result.grid_visualization = self.grid_viz.render_trace(
-                    sim_result.trace,
-                    obstacles=obstacles,
-                    goals=goals
-                )
+
+                # Visualization
+                if self.use_continuous_dynamics:
+                    try:
+                        save_path = "objective2_continuous_result.png"
+                        self.simulator.visualize(save_path=save_path)
+                        result.grid_visualization = f"✅ Visualization saved: {save_path}"
+                    except Exception as viz_error:
+                        result.warnings.append(f"Visualization: {viz_error}")
+                else:
+                    obstacles = list(self.grid_world.obstacles)
+                    goals = self.grid_world.goals
+                    result.grid_visualization = self.grid_viz.render_trace(
+                        sim_result.trace,
+                        obstacles=obstacles,
+                        goals=goals
+                    )
             except Exception as e:
                 result.warnings.append(f"Simulation: {e}")
         

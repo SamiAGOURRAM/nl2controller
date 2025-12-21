@@ -269,12 +269,7 @@ class Synthesizer(BaseSynthesizer):
         controller = Controller(
             states=states,
             transitions=transitions,
-            specification=ltl,
-            metadata={
-                "synthesis_method": "basic",
-                "variables": list(variables),
-                "original_command": grounding_result.original_command
-            }
+            specification=ltl
         )
         
         synthesis_time = time.time() - start_time

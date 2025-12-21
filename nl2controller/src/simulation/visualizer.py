@@ -41,8 +41,20 @@ class ControllerVisualizer:
         """
         states = controller.get("states", [])
         transitions = controller.get("transitions", [])
-        initial = controller.get("initial_state", states[0] if states else "s0")
-        accepting = set(controller.get("accepting_states", []))
+        
+        # Handle states as dicts or strings
+        if states and isinstance(states[0], dict):
+            # Extract state names/ids from dicts
+            initial_states = controller.get("initial_states", [])
+            initial_ids = set(initial_states) if initial_states else set()
+            accepting_states = controller.get("accepting_states", [])
+            accepting_ids = set(accepting_states) if accepting_states else set()
+        else:
+            # Legacy format: states as strings
+            initial = controller.get("initial_state", states[0] if states else "s0")
+            initial_ids = {initial} if initial else set()
+            accepting_states_list = controller.get("accepting_states", [])
+            accepting_ids = set(accepting_states_list) if accepting_states_list else set()
         
         lines = [
             "╔══════════════════════════════════════╗",
@@ -53,19 +65,37 @@ class ControllerVisualizer:
         # States
         lines.append("║ States:                              ║")
         for state in states:
-            marker = "→" if state == initial else " "
-            acc = "◉" if state in accepting else "○"
-            lines.append(f"║   {marker} {acc} {state:<30} ║")
+            if isinstance(state, dict):
+                state_id = state.get("id", state.get("name", "?"))
+                state_name = state.get("name", f"s{state_id}")
+                is_initial = state.get("is_initial", False) or state_id in initial_ids
+                is_accepting = state_id in accepting_ids
+                marker = "→" if is_initial else " "
+                acc = "◉" if is_accepting else "○"
+                display_name = f"{state_name} (id:{state_id})"
+            else:
+                # Legacy string format
+                marker = "→" if state in initial_ids else " "
+                acc = "◉" if state in accepting_ids else "○"
+                display_name = str(state)
+            lines.append(f"║   {marker} {acc} {display_name:<28} ║")
         
         lines.append("╠══════════════════════════════════════╣")
         lines.append("║ Transitions:                         ║")
         
         # Transitions
         for t in transitions:
-            src = t.get("from", t.get("source", "?"))
-            tgt = t.get("to", t.get("target", "?"))
-            action = t.get("action", t.get("label", ""))
-            guard = t.get("guard", "")
+            if isinstance(t, dict):
+                src = t.get("from", t.get("source", "?"))
+                tgt = t.get("to", t.get("target", "?"))
+                action = t.get("action", t.get("label", ""))
+                guard = t.get("guard", "")
+            else:
+                # Legacy format
+                src = getattr(t, "source", "?")
+                tgt = getattr(t, "target", "?")
+                action = getattr(t, "action", "")
+                guard = getattr(t, "guard", "")
             
             trans_str = f"{src} → {tgt}"
             if action:

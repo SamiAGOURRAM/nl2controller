@@ -152,6 +152,12 @@ class Controller:
     
     def to_dict(self) -> Dict:
         """Export controller to dictionary format."""
+        # Extract accepting states (states with goal labels or special markers)
+        accepting_states = []
+        for s in self.states:
+            if "goal" in s.labels or "accepting" in s.labels:
+                accepting_states.append(s.id)
+        
         return {
             "states": [
                 {
@@ -172,6 +178,7 @@ class Controller:
                 for t in self.transitions
             ],
             "initial_states": self.initial_states,
+            "accepting_states": accepting_states,
             "controller_type": self.controller_type.value,
             "specification": self.specification,
             "is_realizable": self.is_realizable,

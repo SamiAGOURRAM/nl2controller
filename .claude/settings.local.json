@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python integration_starter.py:*)",
+      "Bash(python -m py_compile:*)",
+      "Bash(python test_integration.py:*)"
+    ]
+  }
+}
