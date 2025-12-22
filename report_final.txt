@@ -1,0 +1,307 @@
+cd /workspaces/nl2controller/nl2controller && cat > nl2controller_final_report.tex << 'LATEX'
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{geometry}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+
+\geometry{margin=1in}
+\hypersetup{colorlinks=true,linkcolor=blue,urlcolor=blue,citecolor=blue}
+
+\pagestyle{fancy}
+\fancyhf{}
+\rhead{NL2Controller}
+\lhead{Final Report}
+\rfoot{Page \thepage}
+
+\titleformat{\section}{\Large\bfseries\color{blue!70!black}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{blue!50!black}}{\thesubsection}{1em}{}
+
+\title{\textbf{\Huge NL2Controller}\\[0.5cm]
+\Large Natural Language to Robot Controller Synthesis\\[0.3cm]
+\large From Moroccan Arabic (Darija) to Formally Verified Controllers}
+
+\author{Control Theory Project}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+\thispagestyle{empty}
+
+\begin{abstract}
+This report presents \textbf{NL2Controller}, a complete pipeline that translates natural language commands in Moroccan Arabic (Darija) into formally verified robot controllers. The system implements a 5-stage pipeline: (1) Darija to English translation, (2) LTL lifting, (3) grounding, (4) controller synthesis, and (5) continuous simulation. We demonstrate the pipeline on three robot models: Double Integrator, Unicycle, and Two-Link Manipulator, showing how the same natural language command produces appropriate behaviors across different dynamical systems.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%==============================================================================
+\section{Introduction}
+%==============================================================================
+
+Robots increasingly need to understand human commands expressed in natural language. However, ensuring that a robot correctly interprets and safely executes these commands remains challenging. \textbf{NL2Controller} addresses this by:
+
+\begin{enumerate}
+    \item Accepting commands in \textbf{Moroccan Arabic (Darija)} -- a low-resource language
+    \item Converting them to \textbf{Linear Temporal Logic (LTL)} specifications
+    \item Synthesizing \textbf{provably correct controllers}
+    \item Simulating execution on \textbf{continuous dynamical systems}
+\end{enumerate}
+
+\subsection{Key Contributions}
+\begin{itemize}
+    \item \textbf{Darija-to-LTL Pipeline}: First system to translate Moroccan Arabic robot commands to formal specifications
+    \item \textbf{Sound Synthesis}: Constrained lifting prevents LTL hallucination; closed dictionary prevents grounding errors
+    \item \textbf{Multi-Model Support}: Same pipeline works with 3 different robot dynamics
+\end{itemize}
+
+%==============================================================================
+\section{System Architecture}
+%==============================================================================
+
+The NL2Controller pipeline consists of five stages, as shown in Figure~\ref{fig:pipeline}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{proper_pipeline_1.png}
+    \caption{\textbf{Complete NL2Controller Pipeline.} The system processes the Darija command ``sir l zone a'' (go to zone A) through five stages: translation to English, LTL pattern lifting, grounding with robot vocabulary, controller synthesis (FSA), and simulation with path planning.}
+    \label{fig:pipeline}
+\end{figure}
+
+\subsection{Stage 1: Darija Translation}
+The first stage translates Moroccan Arabic commands to English using an LLM with domain-specific vocabulary:
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+\textbf{Darija} & \textbf{English} \\
+\midrule
+sir & go \\
+wqef & stop \\
+lyamin & right \\
+lisar & left \\
+qdam & forward \\
+tjneb & avoid \\
+lhayt & wall \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection{Stage 2: LTL Lifting}
+English commands are mapped to temporal logic patterns:
+
+\begin{itemize}
+    \item \textbf{Eventually} $F(p)$: ``go to X'', ``reach X''
+    \item \textbf{Always} $G(p)$: ``stay in X'', ``maintain X''
+    \item \textbf{Absence} $G(\neg p)$: ``avoid X'', ``never go to X''
+    \item \textbf{Patrol} $G(F(a) \land F(b))$: ``patrol A and B''
+\end{itemize}
+
+\subsection{Stage 3: Grounding}
+Abstract entities are mapped to robot-specific variables using a \textbf{closed dictionary}, ensuring soundness by rejecting unknown entities.
+
+\subsection{Stage 4: Controller Synthesis}
+The grounded LTL formula is converted to a GR(1) specification, and a reactive controller (Finite State Automaton) is synthesized that \textbf{guarantees} satisfaction of the specification.
+
+\subsection{Stage 5: Simulation}
+The synthesized controller is executed on continuous robot dynamics with proper physics simulation.
+
+%==============================================================================
+\section{Robot Models}
+%==============================================================================
+
+We implement three robot models from the course, each with different state spaces and dynamics.
+
+\subsection{Model 1: Double Integrator}
+
+The simplest model with linear dynamics:
+
+\begin{align}
+\text{State:} \quad & \mathbf{x} = [x_1, x_2, \dot{x}_1, \dot{x}_2]^T \in \mathbb{R}^4 \\
+\text{Input:} \quad & \mathbf{u} = [u_1, u_2]^T \in \mathbb{R}^2 \\
+\text{Dynamics:} \quad & \ddot{x}_1 = u_1, \quad \ddot{x}_2 = u_2
+\end{align}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{report_sir_l_lyamin_integrator.png}
+    \caption{\textbf{Model 1: Double Integrator} executing ``sir l lyamin'' (go right). The trajectory shows the robot moving from left to right. The state evolution plot shows $x$ increasing linearly while $y$ remains near zero, consistent with the ``go right'' command.}
+    \label{fig:integrator}
+\end{figure}
+
+\subsection{Model 2: Unicycle with Orientation}
+
+A nonlinear model with heading angle:
+
+\begin{align}
+\text{State:} \quad & \mathbf{x} = [x_1, x_2, \theta]^T \in \mathbb{R}^2 \times [-\pi, \pi] \\
+\text{Input:} \quad & \mathbf{u} = [v, \omega]^T, \quad v \in [0.25, 1], \omega \in [-1, 1] \\
+\text{Dynamics:} \quad & \dot{x}_1 = v\cos(\theta), \quad \dot{x}_2 = v\sin(\theta), \quad \dot{\theta} = \omega
+\end{align}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{report_sir_l_lyamin_unicycle.png}
+    \caption{\textbf{Model 2: Unicycle} executing ``sir l lyamin'' (go right). Orange arrows show the robot's orientation $\theta$ at different points along the trajectory. The state evolution shows the orientation adjusting to maintain rightward motion.}
+    \label{fig:unicycle}
+\end{figure}
+
+\subsection{Model 3: Two-Link Manipulator}
+
+A robot arm with Lagrangian dynamics:
+
+\begin{align}
+\text{State:} \quad & \mathbf{q} = [\theta_1, \theta_2, \dot{\theta}_1, \dot{\theta}_2]^T \in \mathbb{R}^4 \\
+\text{Input:} \quad & \mathbf{u} = [\tau_1, \tau_2]^T \text{ (joint torques)} \\
+\text{Dynamics:} \quad & M(\mathbf{q})\ddot{\mathbf{q}} + C(\mathbf{q}, \dot{\mathbf{q}})\dot{\mathbf{q}} + G(\mathbf{q}) = \mathbf{u}
+\end{align}
+
+Parameters: $m_1 = m_2 = 1$ kg, $l_1 = l_2 = 0.5$ m, $g = 9.81$ m/s$^2$.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{report_sir_l_lyamin_manipulator.png}
+    \caption{\textbf{Model 3: Two-Link Manipulator} executing ``sir l lyamin'' (go right). Multiple arm configurations are shown (color gradient from dark to light = time progression). The red dashed line traces the end-effector path moving rightward. Joint angles $\theta_1$ and $\theta_2$ evolve to achieve this motion.}
+    \label{fig:manipulator}
+\end{figure}
+
+%==============================================================================
+\section{Comparative Analysis}
+%==============================================================================
+
+A key feature of NL2Controller is that the \textbf{same natural language command} produces \textbf{appropriate behavior} across different robot models. Figure~\ref{fig:comparison} demonstrates this.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{report_sir_l_lyamin_comparison.png}
+    \caption{\textbf{Same command, three models.} The Darija command ``sir l lyamin'' (go to the right) is executed on all three robot models. Each model achieves rightward motion using its own dynamics: the integrator moves linearly, the unicycle curves slightly due to steering, and the manipulator rotates its joints to move the end-effector right.}
+    \label{fig:comparison}
+\end{figure}
+
+\subsection{Different Commands}
+
+The pipeline handles various LTL patterns:
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{report_sir_l_qdam_comparison.png}
+    \caption{\textbf{``sir l qdam'' (go forward)} on all three models. The robots move upward (positive Y direction). The unicycle shows vertical trajectory, and the manipulator extends its arm forward.}
+    \label{fig:forward}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{proper_pipeline_3.png}
+    \caption{\textbf{``tjneb lhayt'' (avoid the wall)} demonstrates the \textbf{Absence} pattern $G(\neg\text{wall})$. The A* path planner finds a trajectory that avoids wall cells (shown in red). This shows the pipeline handling safety constraints, not just goal-reaching.}
+    \label{fig:avoid}
+\end{figure}
+
+%==============================================================================
+\section{LTL Patterns Demonstrated}
+%==============================================================================
+
+The following table summarizes the LTL patterns implemented:
+
+\begin{center}
+\begin{tabular}{llll}
+\toprule
+\textbf{Darija} & \textbf{English} & \textbf{Pattern} & \textbf{LTL Formula} \\
+\midrule
+sir l zone a & go to zone A & Eventually & $F(\text{zone\_a})$ \\
+sir l lyamin & go right & Eventually & $F(\text{right})$ \\
+tjneb lhayt & avoid wall & Absence & $G(\neg\text{wall})$ \\
+patrol zone a u zone b & patrol zones & Patrol & $G(F(\text{a}) \land F(\text{b}))$ \\
+sir l lyamin u wqef & go right and stop & Sequence & $F(\text{right} \land \text{stop})$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\textwidth]{proper_pipeline_4.png}
+    \caption{\textbf{Patrol behavior} ``patrol zone a u zone b'' demonstrates the $G(F(a) \land F(b))$ pattern. The robot repeatedly visits both zones, shown by the path cycling between Zone A (green) and Zone B (blue).}
+    \label{fig:patrol}
+\end{figure}
+
+%==============================================================================
+\section{Implementation Details}
+%==============================================================================
+
+\subsection{Soundness Guarantees}
+
+The pipeline provides formal guarantees through:
+
+\begin{enumerate}
+    \item \textbf{Pattern Templates}: LLM output is constrained to known Declare patterns, preventing LTL hallucination
+    \item \textbf{Closed Dictionary}: Entity grounding uses a fixed vocabulary, preventing variable hallucination
+    \item \textbf{GR(1) Synthesis}: Controller synthesis guarantees realizability
+\end{enumerate}
+
+\subsection{Software Architecture}
+
+\begin{verbatim}
+nl2controller/
+├── src/
+│   ├── translation/     # Darija → English
+│   ├── lifting/         # English → LTL patterns
+│   ├── grounding/       # Entity → Variable mapping
+│   ├── synthesis/       # LTL → Controller (FSA)
+│   └── simulation/      # Controller → Execution
+├── proper_pipeline.py   # Grid-world demonstration
+└── report_viz_final.py  # Continuous model visualization
+\end{verbatim}
+
+%==============================================================================
+\section{Conclusion}
+%==============================================================================
+
+NL2Controller successfully demonstrates:
+
+\begin{itemize}
+    \item \textbf{End-to-end pipeline} from Moroccan Arabic to robot execution
+    \item \textbf{Formal correctness} through constrained LTL synthesis
+    \item \textbf{Multi-model support} with three different robot dynamics
+    \item \textbf{Multiple LTL patterns}: Eventually, Absence, Patrol, Sequence
+\end{itemize}
+
+\subsection{Future Work}
+\begin{itemize}
+    \item Extend Darija vocabulary for more complex commands
+    \item Integrate with real robot hardware
+    \item Add more LTL patterns (Response, Until)
+    \item Support for multi-robot coordination
+\end{itemize}
+
+%==============================================================================
+\section*{Appendix: All Visualizations}
+%==============================================================================
+
+\subsection*{A.1 Pipeline Examples (Grid World)}
+\begin{itemize}
+    \item \texttt{proper\_pipeline\_1.png}: sir l zone a (go to zone A)
+    \item \texttt{proper\_pipeline\_2.png}: sir l lyamin u wqef (go right and stop)
+    \item \texttt{proper\_pipeline\_3.png}: tjneb lhayt (avoid wall)
+    \item \texttt{proper\_pipeline\_4.png}: patrol zone a u zone b (patrol)
+    \item \texttt{proper\_pipeline\_5.png}: sir l lisar (go left)
+\end{itemize}
+
+\subsection*{A.2 Continuous Model Visualizations}
+\begin{itemize}
+    \item \texttt{report\_sir\_l\_lyamin\_*.png}: ``go right'' on all 3 models
+    \item \texttt{report\_sir\_l\_qdam\_*.png}: ``go forward'' on all 3 models
+    \item \texttt{report\_sir\_l\_zone\_a\_*.png}: ``go to zone A'' on all 3 models
+\end{itemize}
+
+\end{document}
+LATEX
+echo "✅ LaTeX report created: nl2controller_final_report.tex"

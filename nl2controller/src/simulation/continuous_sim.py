@@ -23,7 +23,7 @@ if ROBOTICS_PROJECT_PATH.exists():
 try:
     from models.unicycle import UnicycleModel
     from models.manipulator import TwoLinkManipulator
-    from models.integrator import DoubleIntegrator2D
+    from models.integrator import IntegratorModel
     from sim.simulator import Simulator
     COLLEAGUES_AVAILABLE = True
 except ImportError as e:
@@ -36,7 +36,7 @@ class ContinuousSimulator:
     Continuous dynamics simulator using colleagues' robot models.
 
     Replaces grid-world simulation with real continuous dynamics:
-    - Model 1: Double integrator (DoubleIntegrator2D)
+    - Model 1: Double integrator (IntegratorModel)
     - Model 2: Unicycle with orientation (UnicycleModel)
     - Model 3: Two-link manipulator (TwoLinkManipulator)
 
@@ -82,7 +82,7 @@ class ContinuousSimulator:
         elif self.model_type == "manipulator":
             return TwoLinkManipulator()
         elif self.model_type == "integrator":
-            return DoubleIntegrator2D()
+            return IntegratorModel()
         else:
             raise ValueError(
                 f"Unknown model type: {self.model_type}. "

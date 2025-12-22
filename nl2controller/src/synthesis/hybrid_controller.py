@@ -27,9 +27,9 @@ try:
     # Import colleagues' components
     from models.unicycle import UnicycleModel
     from models.manipulator import TwoLinkManipulator
-    from models.integrator import DoubleIntegrator2D
+    from models.integrator import IntegratorModel
     from symbolic.grid_abstraction import GridAbstraction
-    from controllers.polar import PolarController
+    from controllers.unicycle.polar_controller import PolarCoordinateController as PolarController
     from sim.simulator import Simulator
 
     COLLEAGUES_AVAILABLE = True
@@ -113,7 +113,7 @@ class HybridController:
         elif self.config.model_type == "manipulator":
             return TwoLinkManipulator()
         elif self.config.model_type == "integrator":
-            return DoubleIntegrator2D()
+            return IntegratorModel()
         else:
             raise ValueError(f"Unknown model type: {self.config.model_type}")
 

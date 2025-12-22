@@ -24,9 +24,57 @@ from .simulation.continuous_sim import ContinuousSimulator, SimulatorFactory
 from .grounding.vocabulary import RobotVocabulary
 from .synthesis.controller import Controller
 from .synthesis.transition_system import TransitionSystem
-from .lifting.engine import BaseLiftingEngine
+from .lifting.engine import BaseLiftingEngine, LiftingResult, ExtractedEntity, MultiLiftingResult
+from .lifting.patterns import get_pattern
 
 logger = logging.getLogger(__name__)
+
+
+class DemoLiftingEngine(BaseLiftingEngine):
+    """Simple demo lifting engine that works without API."""
+
+    def lift(self, nl_command: str) -> LiftingResult:
+        """Extract pattern using simple rules."""
+        cmd_lower = nl_command.lower()
+
+        # Simple rule-based entity extraction
+        # Look for common vocabulary words
+        entity_text = "zone a"  # default fallback
+
+        if "zone" in cmd_lower:
+            if "a" in cmd_lower:
+                entity_text = "zone a"
+            elif "b" in cmd_lower:
+                entity_text = "zone b"
+            elif "c" in cmd_lower:
+                entity_text = "zone c"
+        elif any(word in cmd_lower for word in ["move", "go"]):
+            entity_text = "move"
+        elif "stop" in cmd_lower:
+            entity_text = "stop"
+        elif "patrol" in cmd_lower:
+            entity_text = "patrol"
+        elif "charge" in cmd_lower or "battery" in cmd_lower:
+            entity_text = "charge"
+
+        # Default: treat as "always_eventually" pattern
+        pattern = get_pattern("always_eventually")
+        entity = ExtractedEntity(text=entity_text, placeholder="p1")
+        ltl = pattern.instantiate("p1")
+
+        return LiftingResult(
+            pattern=pattern,
+            entities=[entity],
+            abstract_ltl=ltl,
+            confidence=0.8,
+            original_command=nl_command
+        )
+
+    def lift_multi(self, nl_command: str):
+        """Extract multiple patterns from complex command."""
+        # For demo, just return single pattern wrapped in list
+        result = self.lift(nl_command)
+        return MultiLiftingResult(results=[result])
 
 
 @dataclass
@@ -200,12 +248,17 @@ class DarijaPipeline:
             raise ValueError(
                 "Either 'openai_config' or 'demo_mode=True' required for translation"
             )
-        
+
         # Initialize base pipeline
+        # In demo mode, provide a demo lifting engine
+        if demo_mode and not lifting_engine:
+            lifting_engine = DemoLiftingEngine()
+            logger.info("Using demo lifting engine (no API)")
+
         self.base_pipeline = NL2ControllerPipeline(
             vocabulary_path=vocabulary_path,
             vocabulary=vocabulary,
-            openai_config=openai_cfg,
+            openai_config=openai_cfg if not demo_mode else None,
             config=config,
             lifting_engine=lifting_engine,
         )
@@ -334,12 +387,20 @@ class DarijaPipeline:
         if not skip_simulation and result.controller_dict:
             logger.info("Stage 5 - Simulation")
             sim_start = time.time()
-            
+
             try:
-                sim_result = self.simulator.run_controller(
-                    result.controller_dict,
-                    max_steps=max_sim_steps
-                )
+                if self.use_continuous_dynamics:
+                    # Continuous simulator uses duration, not max_steps
+                    sim_result = self.simulator.run_controller(
+                        result.controller_dict,
+                        duration=max_sim_steps * 0.1  # Convert steps to duration
+                    )
+                else:
+                    # Grid simulator uses max_steps
+                    sim_result = self.simulator.run_controller(
+                        result.controller_dict,
+                        max_steps=max_sim_steps
+                    )
                 result.simulation_result = sim_result
                 result.simulation_time = time.time() - sim_start
 

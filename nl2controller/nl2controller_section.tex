@@ -1,0 +1,121 @@
+% ========================================
+% ADD THIS SECTION AFTER THEIR "Results & Demo" SECTION
+% ========================================
+
+\section{Natural Language Interface: NL2Controller}
+
+\begin{frame}{NL2Controller: From Darija to Controller}
+    \textbf{Extension}: Natural language interface for the symbolic controller.
+    
+    \vspace{0.3cm}
+    
+    \textbf{Pipeline}: Darija (Moroccan Arabic) $\to$ English $\to$ LTL $\to$ Controller
+    
+    \vspace{0.5cm}
+    
+    \begin{enumerate}
+        \item \textbf{Translation}: Darija to English using LLM
+        \item \textbf{Lifting}: English to abstract LTL patterns (IBM nl2ltl)
+        \item \textbf{Grounding}: Map entities to robot vocabulary (closed dictionary)
+        \item \textbf{Synthesis}: LTL to FSA controller (GR(1) games)
+        \item \textbf{Simulation}: Execute on continuous models
+    \end{enumerate}
+    
+    \vspace{0.3cm}
+    
+    \textbf{Key Feature}: Soundness guarantees through constrained lifting + dictionary grounding
+\end{frame}
+
+\begin{frame}{Complete Pipeline Flow}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.95\textwidth]{proper_pipeline_1.png}
+        \caption{Full NL2Controller pipeline: Darija input "sir l zone a" (go to zone A) processed through all 5 stages, synthesizing controller and simulating execution.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Integration with Continuous Models}
+    \textbf{Challenge}: Bridge symbolic (discrete) controllers with continuous dynamics.
+    
+    \vspace{0.3cm}
+    
+    \textbf{Solution}: Hybrid controller architecture
+    \begin{itemize}
+        \item \textbf{High-level}: FSA from GR(1) synthesis provides waypoints
+        \item \textbf{Low-level}: Your continuous models execute motion
+        \item \textbf{Bridge}: Grid abstraction maps discrete $\leftrightarrow$ continuous
+    \end{itemize}
+    
+    \vspace{0.5cm}
+    
+    \textbf{Models Tested}:
+    \begin{enumerate}
+        \item Double Integrator: $\ddot{x} = u$
+        \item Unicycle: $\dot{x} = v\cos\theta$, $\dot{y} = v\sin\theta$, $\dot{\theta} = \omega$
+        \item Two-Link Manipulator: $M(q)\ddot{q} + C(q,\dot{q}) + G(q) = u$
+    \end{enumerate}
+\end{frame}
+
+\begin{frame}{Model 1: Double Integrator}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.85\textwidth]{report_sir_l_lyamin_integrator.png}
+        \caption{Command "sir l lyamin" (go right) on integrator model. Shows pipeline stages, trajectory, and state evolution.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Model 2: Unicycle}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.85\textwidth]{report_sir_l_lyamin_unicycle.png}
+        \caption{Same command on unicycle model. Orange arrows show orientation, demonstrating non-holonomic constraints.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Model 3: Two-Link Manipulator}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.85\textwidth]{report_sir_l_lyamin_manipulator.png}
+        \caption{Manipulator executing "go right" command. Multiple arm poses shown with end-effector path (red dashed line).}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Model Comparison}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.95\textwidth]{report_sir_l_lyamin_comparison.png}
+        \caption{Same natural language command produces appropriate behavior on all three models, demonstrating generalizability.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Different LTL Patterns}
+    \begin{figure}
+        \centering
+        \includegraphics[width=0.85\textwidth]{proper_pipeline_3.png}
+        \caption{Command "tjneb lhayt" (avoid wall) demonstrates absence pattern $G(\neg\text{wall})$. Grid-based A* planner avoids obstacle regions.}
+    \end{figure}
+\end{frame}
+
+\begin{frame}{Summary: NL2Controller Contribution}
+    \textbf{What we added}:
+    \begin{itemize}
+        \item Natural language interface (Darija/English $\to$ LTL)
+        \item Sound LTL extraction (pattern-based + dictionary grounding)
+        \item Integration with all 3 continuous models
+        \item Hybrid controller bridging symbolic + continuous
+    \end{itemize}
+    
+    \vspace{0.5cm}
+    
+    \textbf{Results}:
+    \begin{itemize}
+        \item ✓ Same NL command $\to$ correct behavior on different robots
+        \item ✓ Multiple LTL patterns supported (reach, avoid, patrol)
+        \item ✓ Formal correctness guarantees maintained
+        \item ✓ End-to-end pipeline: human language $\to$ robot motion
+    \end{itemize}
+\end{frame}
+
+% ========================================
+% END OF NL2CONTROLLER SECTION
+% ========================================

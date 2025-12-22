@@ -3,7 +3,12 @@
     "allow": [
       "Bash(python integration_starter.py:*)",
       "Bash(python -m py_compile:*)",
-      "Bash(python test_integration.py:*)"
+      "Bash(python test_integration.py:*)",
+      "Bash(tree:*)",
+      "Bash(ls:*)",
+      "Bash(grep:*)",
+      "Bash(python3:*)",
+      "Bash(cat:*)"
     ]
   }
 }
