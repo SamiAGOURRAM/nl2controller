@@ -295,33 +295,77 @@ class Synthesizer(BaseSynthesizer):
         """
         import tulip
         from tulip import spec, synth
+        import re
         
         # Create GR(1) specification
-        # This is a simplified example - full implementation would
-        # parse the LTL and construct proper TuLiP specs
-        
-        # For now, create a basic spec structure
         sys_spec = spec.GRSpec()
         
-        # Add variables from transition system
+        # Extract variables from grounded entities and add them as system variables
+        for entity in grounding_result.grounded_entities:
+            var_name = entity.system_var
+            # Add as boolean system variable
+            sys_spec.sys_vars[var_name] = 'boolean'
+        
+        # Also extract any variables from the LTL formula that might not be in entities
+        # This handles cases where variables are directly in the formula
+        ltl_formula = grounding_result.grounded_ltl
+        # Extract identifiers (variable names) from the formula
+        # Match word characters that are not LTL operators
+        ltl_operators = {'G', 'F', 'X', 'U', 'W', 'R', 'M', 'true', 'false', 'True', 'False'}
+        # Find all potential variable names (sequences of word chars with underscores)
+        potential_vars = re.findall(r'\b([a-z][a-z0-9_]*)\b', ltl_formula, re.IGNORECASE)
+        for var in potential_vars:
+            if var not in ltl_operators and var not in sys_spec.sys_vars:
+                sys_spec.sys_vars[var] = 'boolean'
+        
+        # Add variables from transition system if provided
         if transition_system:
             for var in transition_system.env_vars:
                 if var.is_boolean:
-                    sys_spec.env_vars.add(var.name)
+                    sys_spec.env_vars[var.name] = 'boolean'
             
             for var in transition_system.sys_vars:
                 if var.is_boolean:
-                    sys_spec.sys_vars.add(var.name)
+                    sys_spec.sys_vars[var.name] = 'boolean'
             
-            # Add constraints
-            sys_spec.env_init = transition_system.env_init
-            sys_spec.sys_init = transition_system.sys_init
-            sys_spec.env_safety = transition_system.env_safety
-            sys_spec.sys_safety = transition_system.sys_safety
-            sys_spec.sys_prog = transition_system.sys_prog
+            # Add constraints from transition system (using list.extend)
+            if transition_system.env_init:
+                sys_spec.env_init.extend(transition_system.env_init)
+            if transition_system.sys_init:
+                sys_spec.sys_init.extend(transition_system.sys_init)
+            if transition_system.env_safety:
+                sys_spec.env_safety.extend(transition_system.env_safety)
+            if transition_system.sys_safety:
+                sys_spec.sys_safety.extend(transition_system.sys_safety)
+            if transition_system.sys_prog:
+                sys_spec.sys_prog.extend(transition_system.sys_prog)
         
-        # Add the main specification goal
-        sys_spec.sys_safety.append(grounding_result.grounded_ltl)
+        # Add the main specification as system progress (liveness) or safety based on pattern
+        if 'G(F(' in ltl_formula or 'GF' in ltl_formula:
+            # Liveness property - extract the inner formula and add to sys_prog
+            # G(F(x)) means we should eventually always reach x
+            match = re.search(r'G\s*\(\s*F\s*\(\s*(.+?)\s*\)\s*\)', ltl_formula)
+            if match:
+                sys_spec.sys_prog.append(match.group(1))
+            else:
+                sys_spec.sys_prog.append(ltl_formula)
+        elif 'G(' in ltl_formula:
+            # Safety property - add to sys_safety
+            # For G(!x), we add !x as safety (always not x)
+            match = re.search(r'G\s*\(\s*(.+?)\s*\)', ltl_formula)
+            if match:
+                inner = match.group(1)
+                # Handle response patterns G(a -> F(b))
+                if '->' in inner and 'F(' in inner:
+                    # This is a response pattern, handle specially
+                    sys_spec.sys_safety.append(inner)
+                else:
+                    sys_spec.sys_safety.append(inner)
+            else:
+                sys_spec.sys_safety.append(ltl_formula)
+        else:
+            # Generic - add to safety
+            sys_spec.sys_safety.append(ltl_formula)
         
         # Synthesize
         try:

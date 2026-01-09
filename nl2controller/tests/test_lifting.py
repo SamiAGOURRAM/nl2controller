@@ -167,7 +167,7 @@ class TestLiftingEngine:
     @pytest.fixture
     def engine(self, mock_openai_client):
         """Create an engine with mocked OpenAI client."""
-        with patch('src.lifting.engine.OpenAI') as MockOpenAI:
+        with patch('openai.OpenAI') as MockOpenAI:
             MockOpenAI.return_value = mock_openai_client
             engine = LiftingEngine(
                 api_key="test-key",
@@ -336,7 +336,7 @@ class TestLiftingEngineFromConfig:
             max_tokens=500
         )
         
-        with patch('src.lifting.engine.OpenAI') as MockOpenAI:
+        with patch('openai.OpenAI') as MockOpenAI:
             MockOpenAI.return_value = MagicMock()
             engine = LiftingEngine.from_config(config)
             
@@ -351,7 +351,7 @@ class TestEdgeCases:
     @pytest.fixture
     def engine(self):
         """Create engine with mocked client."""
-        with patch('src.lifting.engine.OpenAI') as MockOpenAI:
+        with patch('openai.OpenAI') as MockOpenAI:
             mock_client = MagicMock()
             MockOpenAI.return_value = mock_client
             engine = LiftingEngine(api_key="test")

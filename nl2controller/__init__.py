@@ -15,7 +15,7 @@ from .src.lifting import (
     DeclarePattern,
     DECLARE_PATTERNS,
     LiftingResult,
-    MockLiftingEngine,
+    BaseLiftingEngine,
 )
 from .src.grounding import (
     RobotVocabulary,
@@ -28,9 +28,9 @@ from .src.synthesis import (
     State,
     Transition,
     Synthesizer,
+    BaseSynthesizer,
     SynthesisResult,
     SynthesisError,
-    MockSynthesizer,
     TransitionSystem,
 )
 
@@ -46,7 +46,7 @@ __all__ = [
     "DeclarePattern",
     "DECLARE_PATTERNS",
     "LiftingResult",
-    "MockLiftingEngine",
+    "BaseLiftingEngine",
     # Grounding
     "RobotVocabulary",
     "DictionaryGroundingFilter",
@@ -57,8 +57,8 @@ __all__ = [
     "State",
     "Transition",
     "Synthesizer",
+    "BaseSynthesizer",
     "SynthesisResult",
     "SynthesisError",
-    "MockSynthesizer",
     "TransitionSystem",
 ]
